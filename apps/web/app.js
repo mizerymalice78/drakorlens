@@ -7,10 +7,8 @@ const APP_CONFIG = window.__APP_CONFIG__ || {};
 const WORKER_URL = (APP_CONFIG.apiBaseUrl || (window.location.hostname === 'localhost' ? 'http://127.0.0.1:8787' : '')).replace(/\/$/, '');
 const ADS_LOADER_URL = (APP_CONFIG.adsLoaderUrl || '').trim();
 const PROXY_BASE = `${WORKER_URL}/api/proxy?url=`;
-const DRAMA_CACHE_KEY = 'drakorlens:dramas:v1';
-const DRAMA_CACHE_TTL = 1000 * 60 * 10;
-let allDramas = [];
-let allDramasPromise = null;
+const CACHE_TTL = 1000 * 60 * 10;
+const SIDEBAR_CACHE_KEY = 'drakorlens:sidebar:v1';
 let sidebarRendered = false;
 const ITEMS_PER_PAGE = 10;
 let currentPage = window.location.hash ? parseInt(window.location.hash.split('=')[1]) || 1 : 1;
@@ -46,63 +44,88 @@ async function fetchRemote(path) {
     }
 }
 
-function readDramaCache() {
+function readCache(key, ttl = CACHE_TTL) {
     try {
-        const raw = sessionStorage.getItem(DRAMA_CACHE_KEY);
-        if (!raw) return [];
+        const raw = sessionStorage.getItem(key);
+        if (!raw) return null;
 
         const parsed = JSON.parse(raw);
         const age = Date.now() - Number(parsed.timestamp || 0);
-        if (!Array.isArray(parsed.items) || age > DRAMA_CACHE_TTL) {
-            sessionStorage.removeItem(DRAMA_CACHE_KEY);
-            return [];
+        if (age > ttl) {
+            sessionStorage.removeItem(key);
+            return null;
         }
 
-        return parsed.items;
+        return parsed.data;
     } catch (error) {
-        sessionStorage.removeItem(DRAMA_CACHE_KEY);
-        return [];
+        sessionStorage.removeItem(key);
+        return null;
     }
 }
 
-function writeDramaCache(items) {
+function writeCache(key, data) {
     try {
-        sessionStorage.setItem(DRAMA_CACHE_KEY, JSON.stringify({
+        sessionStorage.setItem(key, JSON.stringify({
             timestamp: Date.now(),
-            items
+            data
         }));
     } catch (error) {
         // Ignore storage quota/private mode failures.
     }
 }
 
-async function getAllDramas() {
-    if (allDramas.length > 0) return allDramas;
+function getPageFromHash() {
+    const match = window.location.hash.match(/page=(\d+)/);
+    const page = match ? Number(match[1]) : 1;
+    return Number.isFinite(page) && page > 0 ? page : 1;
+}
 
-    const cachedItems = readDramaCache();
-    if (cachedItems.length > 0) {
-        allDramas = cachedItems;
-        return allDramas;
+function buildListCacheKey({ page, genre, search }) {
+    return `drakorlens:list:v2:${page}:${genre || ''}:${search || ''}`;
+}
+
+async function fetchListPage({ page, genre, search }) {
+    const params = new URLSearchParams({
+        page: String(page),
+        limit: String(ITEMS_PER_PAGE),
+        summary: '1'
+    });
+
+    if (genre) params.set('genre', genre);
+    if (search) params.set('search', search);
+
+    const cacheKey = buildListCacheKey({ page, genre, search });
+    const cached = readCache(cacheKey);
+    if (cached) return cached;
+
+    const data = await fetchRemote(`/api/dramas?${params.toString()}`);
+    if (data) {
+        writeCache(cacheKey, data);
     }
+    return data;
+}
 
-    if (allDramasPromise) {
-        return allDramasPromise;
+async function fetchSidebarData() {
+    const cached = readCache(SIDEBAR_CACHE_KEY);
+    if (cached) return cached;
+
+    const data = await fetchRemote('/api/sidebar');
+    if (data) {
+        writeCache(SIDEBAR_CACHE_KEY, data);
     }
+    return data;
+}
 
-    allDramasPromise = (async () => {
-        const data = await fetchRemote('/api/dramas');
-        allDramas = data?.items || [];
-        if (allDramas.length > 0) {
-            writeDramaCache(allDramas);
-        }
-        return allDramas;
-    })();
+async function fetchDramaDetail(slug) {
+    const cacheKey = `drakorlens:detail:v1:${slug}`;
+    const cached = readCache(cacheKey);
+    if (cached) return cached;
 
-    try {
-        return await allDramasPromise;
-    } finally {
-        allDramasPromise = null;
+    const data = await fetchRemote(`/api/dramas/${slug}`);
+    if (data) {
+        writeCache(cacheKey, data);
     }
+    return data;
 }
 
 // Formatters
@@ -143,13 +166,15 @@ const createCard = (drama) => {
 
 // Renderers
 async function renderSidebar() {
-    const dramas = await getAllDramas();
+    const payload = await fetchSidebarData();
     const sidebarLatest = document.getElementById('sidebar-latest');
     const sidebarPopular = document.getElementById('sidebar-popular');
+    const latestItems = payload?.latest || [];
+    const popularItems = payload?.popular || [];
+
+    if (!sidebarLatest || !sidebarPopular) return;
     
-    // Render Latest
-    // Render Latest
-    const latestList = dramas.slice(0, 6).map(dir => {
+    const latestList = latestItems.map(dir => {
         const epLabel = dir.episode && dir.episode !== 'Full' && dir.episode !== '1' ? `<span class="bg-primary/10 text-primary text-[10px] px-1.5 py-0.5 rounded shadow-sm font-bold ml-2 shrink-0 whitespace-nowrap truncate ring-1 ring-primary/20">E${dir.episode}</span>` : '';
         return `
         <li class="mb-3 last:mb-0">
@@ -167,8 +192,7 @@ async function renderSidebar() {
     }).join('');
     sidebarLatest.innerHTML = `<ul class="m-0 p-0">${latestList}</ul>`;
 
-    // Render Popular
-    const popList = dramas.slice(-4).map(dir => `
+    const popList = popularItems.map(dir => `
         <a href="/drama/${dir.slug}" class="group block overflow-hidden rounded-xl border shadow-sm" onclick="routeTo(event, '/drama/${dir.slug}')">
             <div class="aspect-video w-full overflow-hidden">
                 <img src="${dir.poster}" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" loading="lazy">
@@ -194,25 +218,15 @@ async function renderHome(genre, search) {
     
     updateSeo("DRAKORLENS | Drakor Sub Indo", "Download drama Korea terbaru subtitle Indonesia dengan update setiap hari di DRAKORLENS.");
 
-    let dramas = await getAllDramas();
-    
-    // Filters
-    if (search) {
-        const sq = search.toLowerCase();
-        dramas = dramas.filter(d => 
-            d.title.toLowerCase().includes(sq) || 
-            d.seriesTitle?.toLowerCase().includes(sq)
-        );
-        currentPage = 1; // reset on search
-    } else if (genre) {
-        const gq = genre.toLowerCase();
-        dramas = dramas.filter(d => d.genre?.some(g => g.toLowerCase().includes(gq)));
-        // dont reset if using browser back button, handled by var assignment at top
-    }
+    const payload = await fetchListPage({ page: currentPage, genre, search });
+    const dramas = payload?.items || [];
+    const totalItems = payload?.totalItems || 0;
+    const totalPages = payload?.totalPages || 1;
+    currentPage = payload?.page || 1;
 
     const titleText = search ? `Search: "${search}"` : genre ? `Kategori: ${genre}` : "Update Terbaru";
 
-    if (dramas.length === 0) {
+    if (totalItems === 0) {
         contentInfo.innerHTML = `
             <div class="flex flex-col items-center justify-center py-24 text-center">
                 <div class="w-20 h-20 bg-muted/50 rounded-full flex items-center justify-center mb-6">
@@ -225,14 +239,8 @@ async function renderHome(genre, search) {
         lucide.createIcons();
         return;
     }
-
-    // Pagination Logic
-    const totalPages = Math.ceil(dramas.length / ITEMS_PER_PAGE);
-    if(currentPage > totalPages) currentPage = totalPages;
-    if(currentPage < 1) currentPage = 1;
     
-    const paginatedDramas = dramas.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
-    const grid = paginatedDramas.map(createCard).join('');
+    const grid = dramas.map(createCard).join('');
 
     let paginationHtml = '';
     if (totalPages > 1) {
@@ -289,8 +297,7 @@ window.prefetchDetail = async function(path) {
 async function renderDetail(slug) {
     const contentInfo = document.getElementById('main-content');
 
-    const dramas = await getAllDramas();
-    const drama = dramas.find(d => d.slug === slug);
+    const drama = await fetchDramaDetail(slug);
 
 
     if (!drama) {
@@ -489,6 +496,7 @@ function renderStaticPage(pageId) {
 // Router
 function handleRoute() {
     const path = window.location.pathname;
+    currentPage = getPageFromHash();
     
     if (!sidebarRendered) {
         sidebarRendered = true;

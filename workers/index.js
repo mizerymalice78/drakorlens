@@ -12,6 +12,58 @@ async function getDramaList(env) {
   return JSON.parse(raw);
 }
 
+function summarizeDrama(drama = {}) {
+  return {
+    slug: drama.slug,
+    title: drama.title,
+    synopsis: drama.synopsis || drama.description || drama.excerpt || "",
+    poster: drama.poster,
+    episode: drama.episode,
+    path: drama.path,
+    status: drama.status,
+    genre: Array.isArray(drama.genre) ? drama.genre : [],
+    updatedAt: drama.updatedAt
+  };
+}
+
+function filterDramas(dramas, { genre, search }) {
+  let filtered = dramas;
+
+  if (search) {
+    const query = search.toLowerCase();
+    filtered = filtered.filter((drama) =>
+      drama.title?.toLowerCase().includes(query) ||
+      drama.seriesTitle?.toLowerCase().includes(query) ||
+      drama.synopsis?.toLowerCase().includes(query)
+    );
+  }
+
+  if (genre) {
+    const genreQuery = genre.toLowerCase();
+    filtered = filtered.filter((drama) =>
+      drama.genre?.some((item) => item.toLowerCase().includes(genreQuery))
+    );
+  }
+
+  return filtered;
+}
+
+function paginateItems(items, page, limit) {
+  const safeLimit = Math.max(1, Math.min(limit, 50));
+  const totalItems = items.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / safeLimit));
+  const safePage = Math.max(1, Math.min(page, totalPages));
+  const start = (safePage - 1) * safeLimit;
+
+  return {
+    items: items.slice(start, start + safeLimit),
+    page: safePage,
+    limit: safeLimit,
+    totalItems,
+    totalPages
+  };
+}
+
 function json(data, init = {}) {
   const { headers: initHeaders = {}, ...restInit } = init;
   return new Response(JSON.stringify(data), {
@@ -34,7 +86,38 @@ async function handleApi(url, env) {
 
   if (pathname === "/api/dramas") {
     const dramas = await getDramaList(env);
-    return json({ items: dramas });
+    const page = Number(url.searchParams.get("page") || "1");
+    const limit = Number(url.searchParams.get("limit") || "10");
+    const genre = url.searchParams.get("genre") || "";
+    const search = url.searchParams.get("search") || "";
+    const summary = url.searchParams.get("summary") === "1";
+    const filtered = filterDramas(dramas, { genre, search });
+    const payload = paginateItems(
+      summary ? filtered.map(summarizeDrama) : filtered,
+      page,
+      limit
+    );
+
+    return json(payload, {
+      headers: {
+        "Cache-Control": search ? "public, max-age=30" : "public, max-age=120"
+      }
+    });
+  }
+
+  if (pathname === "/api/sidebar") {
+    const dramas = (await getDramaList(env)).map(summarizeDrama);
+    return json(
+      {
+        latest: dramas.slice(0, 6),
+        popular: dramas.slice(-4)
+      },
+      {
+        headers: {
+          "Cache-Control": "public, max-age=300"
+        }
+      }
+    );
   }
 
   if (pathname === "/api/visitors") {
