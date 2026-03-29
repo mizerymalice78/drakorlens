@@ -1,6 +1,7 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { loadEnv } = require("./lib/load-env");
+const SITEMAP_CHUNK_SIZE = 500;
 
 async function fetchAllDramas(apiBase) {
   const items = [];
@@ -25,16 +26,45 @@ async function fetchAllDramas(apiBase) {
   return items;
 }
 
-function buildSitemapXml(publicBase, dramas) {
+function toIsoDate(value) {
+  const date = value ? new Date(value) : new Date();
+  if (Number.isNaN(date.getTime())) {
+    return new Date().toISOString();
+  }
+  return date.toISOString();
+}
+
+function buildUrlEntry(loc, lastmod) {
+  return `  <url><loc>${loc}</loc><lastmod>${toIsoDate(lastmod)}</lastmod></url>`;
+}
+
+function buildUrlSet(entries) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>${publicBase}/</loc></url>
-  <url><loc>${publicBase}/about-us</loc></url>
-  <url><loc>${publicBase}/contact</loc></url>
-  <url><loc>${publicBase}/disclaimer</loc></url>
-  <url><loc>${publicBase}/privacy-policy</loc></url>
-${dramas.map((drama) => `  <url><loc>${publicBase}/drama/${drama.slug}</loc></url>`).join("\n")}
+${entries.join("\n")}
 </urlset>`;
+}
+
+function buildSitemapIndex(publicBase, files) {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${files
+  .map(
+    (file) =>
+      `  <sitemap><loc>${publicBase}/${file.name}</loc><lastmod>${toIsoDate(
+        file.lastmod
+      )}</lastmod></sitemap>`
+  )
+  .join("\n")}
+</sitemapindex>`;
+}
+
+function chunkItems(items, size) {
+  const chunks = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
 }
 
 async function generateSitemap(options = {}) {
@@ -49,8 +79,40 @@ async function generateSitemap(options = {}) {
   }
 
   const dramas = await fetchAllDramas(apiBase);
-  const xml = buildSitemapXml(publicBase, dramas);
-  await fs.mkdir(path.dirname(destination), { recursive: true });
+  const destinationDir = path.dirname(destination);
+  const files = [];
+  const now = new Date().toISOString();
+
+  await fs.mkdir(destinationDir, { recursive: true });
+
+  const staticPages = [
+    { path: "/", lastmod: now },
+    { path: "/about-us", lastmod: now },
+    { path: "/contact", lastmod: now },
+    { path: "/disclaimer", lastmod: now },
+    { path: "/privacy-policy", lastmod: now }
+  ];
+  const staticXml = buildUrlSet(
+    staticPages.map((page) => buildUrlEntry(`${publicBase}${page.path}`, page.lastmod))
+  );
+  const staticFileName = "sitemap-pages.xml";
+  await fs.writeFile(path.join(destinationDir, staticFileName), staticXml, "utf8");
+  files.push({ name: staticFileName, lastmod: now });
+
+  const dramaChunks = chunkItems(dramas, SITEMAP_CHUNK_SIZE);
+  for (const [index, chunk] of dramaChunks.entries()) {
+    const chunkFileName = `sitemap-dramas-${index + 1}.xml`;
+    const chunkXml = buildUrlSet(
+      chunk.map((drama) =>
+        buildUrlEntry(`${publicBase}/drama/${drama.slug}`, drama.updatedAt || now)
+      )
+    );
+    const chunkLastmod = chunk[0]?.updatedAt || now;
+    await fs.writeFile(path.join(destinationDir, chunkFileName), chunkXml, "utf8");
+    files.push({ name: chunkFileName, lastmod: chunkLastmod });
+  }
+
+  const xml = buildSitemapIndex(publicBase, files);
   await fs.writeFile(destination, xml, "utf8");
 
   console.log(`Sitemap generated at ${destination}`);
@@ -69,7 +131,8 @@ if (require.main === module) {
 }
 
 module.exports = {
-  buildSitemapXml,
+  buildSitemapIndex,
+  buildUrlSet,
   fetchAllDramas,
   generateSitemap
 };
