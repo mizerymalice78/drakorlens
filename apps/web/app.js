@@ -7,7 +7,11 @@ const APP_CONFIG = window.__APP_CONFIG__ || {};
 const WORKER_URL = (APP_CONFIG.apiBaseUrl || (window.location.hostname === 'localhost' ? 'http://127.0.0.1:8787' : '')).replace(/\/$/, '');
 const ADS_LOADER_URL = (APP_CONFIG.adsLoaderUrl || '').trim();
 const PROXY_BASE = `${WORKER_URL}/api/proxy?url=`;
+const DRAMA_CACHE_KEY = 'drakorlens:dramas:v1';
+const DRAMA_CACHE_TTL = 1000 * 60 * 10;
 let allDramas = [];
+let allDramasPromise = null;
+let sidebarRendered = false;
 const ITEMS_PER_PAGE = 10;
 let currentPage = window.location.hash ? parseInt(window.location.hash.split('=')[1]) || 1 : 1;
 
@@ -42,11 +46,63 @@ async function fetchRemote(path) {
     }
 }
 
+function readDramaCache() {
+    try {
+        const raw = sessionStorage.getItem(DRAMA_CACHE_KEY);
+        if (!raw) return [];
+
+        const parsed = JSON.parse(raw);
+        const age = Date.now() - Number(parsed.timestamp || 0);
+        if (!Array.isArray(parsed.items) || age > DRAMA_CACHE_TTL) {
+            sessionStorage.removeItem(DRAMA_CACHE_KEY);
+            return [];
+        }
+
+        return parsed.items;
+    } catch (error) {
+        sessionStorage.removeItem(DRAMA_CACHE_KEY);
+        return [];
+    }
+}
+
+function writeDramaCache(items) {
+    try {
+        sessionStorage.setItem(DRAMA_CACHE_KEY, JSON.stringify({
+            timestamp: Date.now(),
+            items
+        }));
+    } catch (error) {
+        // Ignore storage quota/private mode failures.
+    }
+}
+
 async function getAllDramas() {
     if (allDramas.length > 0) return allDramas;
-    const data = await fetchRemote('/api/dramas');
-    allDramas = data?.items || [];
-    return allDramas;
+
+    const cachedItems = readDramaCache();
+    if (cachedItems.length > 0) {
+        allDramas = cachedItems;
+        return allDramas;
+    }
+
+    if (allDramasPromise) {
+        return allDramasPromise;
+    }
+
+    allDramasPromise = (async () => {
+        const data = await fetchRemote('/api/dramas');
+        allDramas = data?.items || [];
+        if (allDramas.length > 0) {
+            writeDramaCache(allDramas);
+        }
+        return allDramas;
+    })();
+
+    try {
+        return await allDramasPromise;
+    } finally {
+        allDramasPromise = null;
+    }
 }
 
 // Formatters
@@ -128,7 +184,7 @@ async function renderSidebar() {
 window.changePage = (dir) => { 
     currentPage += dir; 
     window.location.hash = `page=${currentPage}`;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
     const params = new URLSearchParams(window.location.search);
     renderHome(params.get('genre'), params.get('search'));
 }
@@ -434,9 +490,13 @@ function renderStaticPage(pageId) {
 function handleRoute() {
     const path = window.location.pathname;
     
-    // Sidebars load once usually
-    if (!document.getElementById('sidebar-popular').children[0]?.tagName.includes('A')) {
-        renderSidebar();
+    if (!sidebarRendered) {
+        sidebarRendered = true;
+        requestAnimationFrame(() => {
+            renderSidebar().catch(() => {
+                sidebarRendered = false;
+            });
+        });
     }
 
     if (path.startsWith('/drama/')) {
@@ -484,26 +544,27 @@ function updateSeo(title, desc, schema) {
 window.addEventListener('popstate', handleRoute);
 
 async function initVisitorCounter() {
+    const el = document.getElementById('visitor-count');
+    if (!el || !WORKER_URL) return;
+
     try {
-        // Prevent double API hit on rapid refresh
         const sessionHit = sessionStorage.getItem('v_hit');
         const action = sessionHit ? 'get' : 'up';
-        
-        const res = await fetch(`https://api.counterapi.dev/v1/drakorlens/visitors/${action}`);
+
+        const res = await fetch(`${WORKER_URL}/api/visitors?action=${action}`);
+        if (!res.ok) throw new Error('Visitor API failed');
+
         const data = await res.json();
-        
-        if (!sessionHit && res.ok) {
+        const count = Number(data?.count);
+        if (!Number.isFinite(count)) throw new Error('Invalid visitor count');
+
+        if (!sessionHit) {
             sessionStorage.setItem('v_hit', '1');
         }
-        
-        const el = document.getElementById('visitor-count');
-        if (el) {
-            // format with thousands separator
-            el.innerHTML = new Intl.NumberFormat('id-ID').format(data.count);
-        }
+
+        el.textContent = new Intl.NumberFormat('id-ID').format(count);
     } catch(e) {
-        const el = document.getElementById('visitor-count');
-        if (el) el.innerHTML = '-';
+        el.textContent = '-';
     }
 }
 

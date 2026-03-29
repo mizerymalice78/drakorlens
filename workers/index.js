@@ -13,14 +13,20 @@ async function getDramaList(env) {
 }
 
 function json(data, init = {}) {
+  const { headers: initHeaders = {}, ...restInit } = init;
   return new Response(JSON.stringify(data), {
     headers: {
       "content-type": "application/json; charset=utf-8",
       "Access-Control-Allow-Origin": "*",
-      "Cache-Control": "public, max-age=60"
+      "Cache-Control": "public, max-age=60",
+      ...initHeaders
     },
-    ...init
+    ...restInit
   });
+}
+
+async function getVisitorCount(env) {
+  return Number((await env.DB.get("site:visitors")) || "0");
 }
 
 async function handleApi(url, env) {
@@ -29,6 +35,25 @@ async function handleApi(url, env) {
   if (pathname === "/api/dramas") {
     const dramas = await getDramaList(env);
     return json({ items: dramas });
+  }
+
+  if (pathname === "/api/visitors") {
+    const action = url.searchParams.get("action") || "get";
+    const current = await getVisitorCount(env);
+
+    if (action === "up") {
+      const next = current + 1;
+      await env.DB.put("site:visitors", String(next));
+      return json(
+        { count: next },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    return json(
+      { count: current },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   }
 
   const dramaMatch = pathname.match(/^\/api\/dramas\/([^/]+)$/);
