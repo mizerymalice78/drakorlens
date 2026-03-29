@@ -9,6 +9,7 @@ const ADS_LOADER_URL = (APP_CONFIG.adsLoaderUrl || '').trim();
 const PROXY_BASE = `${WORKER_URL}/api/proxy?url=`;
 const CACHE_TTL = 1000 * 60 * 10;
 const SIDEBAR_CACHE_KEY = 'drakorlens:sidebar:v1';
+const DOWNLOAD_AD_TRIGGER_KEY = 'aff_triggered';
 let sidebarRendered = false;
 const ITEMS_PER_PAGE = 10;
 let currentPage = window.location.hash ? parseInt(window.location.hash.split('=')[1]) || 1 : 1;
@@ -72,6 +73,45 @@ function writeCache(key, data) {
     } catch (error) {
         // Ignore storage quota/private mode failures.
     }
+}
+
+function handleDownloadLinkClick(event) {
+    const link = event.target.closest('.dramaday-content a');
+    if (!link || !link.href) return;
+
+    const href = link.href;
+    if (!/^https?:/i.test(href)) return;
+
+    event.preventDefault();
+
+    const shouldTriggerAd = typeof window.onUserSearchPerformed === 'function' &&
+        !sessionStorage.getItem(DOWNLOAD_AD_TRIGGER_KEY);
+
+    if (shouldTriggerAd) {
+        try {
+            window.onUserSearchPerformed();
+        } catch (error) {
+            console.warn('Ads loader trigger failed:', error);
+        }
+    }
+
+    const wantsNewTab = event.metaKey || event.ctrlKey || event.shiftKey || link.target === '_blank';
+
+    if (wantsNewTab) {
+        const opened = window.open(href, '_blank', 'noopener');
+        if (!opened) {
+            window.location.assign(href);
+        }
+        return;
+    }
+
+    window.location.assign(href);
+}
+
+function bindDownloadLinks(container) {
+    if (!container || container.dataset.downloadAdsBound === 'true') return;
+    container.dataset.downloadAdsBound = 'true';
+    container.addEventListener('click', handleDownloadLinkClick);
 }
 
 function getPageFromHash() {
@@ -392,6 +432,7 @@ async function renderDetail(slug) {
             a.rel = 'noopener noreferrer';
         });
         dlZone.innerHTML = `<div class="dramaday-content ${isMovieDetail ? 'is-movie' : ''}">${entryContent.innerHTML}</div>`;
+        bindDownloadLinks(dlZone);
     } catch(e) {
         const dlZone = document.getElementById('dl-zone');
         if (dlZone) dlZone.innerHTML = `<p class="text-sm text-red-500 pt-2">Gagal memuat link download. <a href="https://dramaday.me${drama.path}" target="_blank" class="underline">Buka di Dramaday.me &rarr;</a></p>`;
