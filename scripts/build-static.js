@@ -2,6 +2,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { loadEnv } = require("./lib/load-env");
 const { renderRuntimeConfigScript } = require("./lib/app-config");
+const { generateSitemap } = require("./generate-sitemap");
 
 const sourceDir = path.join(process.cwd(), "apps", "web");
 const distDir = path.join(sourceDir, "dist");
@@ -43,6 +44,12 @@ async function copySourceTree() {
   }
 }
 
+async function writeRobotsFile() {
+  const siteUrl = (process.env.PUBLIC_SITE_URL || "https://example.com").replace(/\/$/, "");
+  const robots = `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`;
+  await fs.writeFile(path.join(distDir, "robots.txt"), robots, "utf8");
+}
+
 async function main() {
   loadEnv();
 
@@ -50,6 +57,8 @@ async function main() {
   await fs.mkdir(distDir, { recursive: true });
 
   await copySourceTree();
+  await writeRobotsFile();
+  await generateSitemap({ destination: path.join(distDir, "sitemap.xml") });
   await fs.writeFile(path.join(distDir, "config.js"), renderRuntimeConfigScript(process.env), "utf8");
 
   console.log(`Static build generated at ${distDir}`);
