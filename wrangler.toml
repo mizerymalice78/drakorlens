@@ -1,0 +1,17 @@
+# Reference template only.
+# Automated scripts render `.wrangler/generated.toml` from `.env` or CI secrets.
+name = "drakor-workers"
+main = "workers/index.js"
+compatibility_date = "2024-01-01"
+
+[[kv_namespaces]]
+binding = "DB"
+id = "YOUR_KV_NAMESPACE_ID"
+
+[vars]
+PUBLIC_SITE_URL = "https://example.com"
+AFFILIATE_BASE_URL = "https://dramaday.me"
+AFFILIATE_REF = "drakorindex"
+
+[triggers]
+crons = ["*/30 * * * *", "0 3 * * *"]

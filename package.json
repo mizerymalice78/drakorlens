@@ -1,0 +1,19 @@
+{
+  "name": "blogger",
+  "private": true,
+  "scripts": {
+    "dev": "npm run dev:web",
+    "dev:web": "node scripts/dev-static.js apps/web 3000",
+    "dev:worker": "node scripts/dev-worker.js",
+    "build": "node scripts/build-static.js",
+    "preview": "node scripts/dev-static.js apps/web/dist 4173",
+    "generate:sitemap": "node scripts/generate-sitemap.js",
+    "setup:pages": "node scripts/setup-pages-project.js",
+    "deploy:pages": "node scripts/deploy-pages.js",
+    "deploy:worker": "node scripts/deploy-worker.js",
+    "deploy": "npm run build && npm run deploy:pages && npm run deploy:worker"
+  },
+  "devDependencies": {
+    "wrangler": "^4.8.1"
+  }
+}

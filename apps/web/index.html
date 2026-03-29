@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Primary Meta Tags -->
+    <title>DRAKORLENS | Drakor Sub Indo Terbaru & Terlengkap</title>
+    <meta name="description" content="DRAKORLENS: Download Drama Korea, K-Movie, Variety Show Subtitle Indonesia gratis & cepat. Update setiap hari dengan resolusi 360p, 480p, 540p, 720p, 1080p." />
+    <meta name="keywords" content="download drakor, download drama korea sub indo, download drakor sub indo, download k-drama, download variety show korea, drakorlens, drakor sub indo, drama korea terbaru, download k-movie" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="author" content="Drakorlens" />
+    
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://drakorlens.com/" />
+    <meta property="og:title" content="DRAKORLENS | Drakor Sub Indo Terbaru & Terlengkap" />
+    <meta property="og:description" content="DRAKORLENS: Download Drama Korea, K-Movie, Variety Show Subtitle Indonesia gratis & cepat. Update setiap hari dengan resolusi 360p, 480p, 540p, 720p, 1080p." />
+    
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:title" content="DRAKORLENS | Drakor Sub Indo" />
+    <meta property="twitter:description" content="Download Drama Korea terbaru dengan subtitle Indonesia terlengkap dan tercepat." />
+    <!-- Cloud Favicon -->
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22currentColor%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 class=%22lucide lucide-cloud%22><path d=%22M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z%22/></svg>"
+    />
+
+    <!-- Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Custom CSS for Shadcn Variables -->
+    <link rel="stylesheet" href="/style.css" />
+
+    <!-- Tailwind CSS (via CDN for vanilla integration) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          container: {
+            center: true,
+            padding: "2rem",
+            screens: { "2xl": "1400px" },
+          },
+          extend: {
+            fontFamily: { sans: ["Inter", "sans-serif"] },
+            colors: {
+              border: "hsl(var(--border))",
+              input: "hsl(var(--input))",
+              ring: "hsl(var(--ring))",
+              background: "hsl(var(--background))",
+              foreground: "hsl(var(--foreground))",
+              primary: {
+                DEFAULT: "hsl(var(--primary))",
+                foreground: "hsl(var(--primary-foreground))",
+              },
+              secondary: {
+                DEFAULT: "hsl(var(--secondary))",
+                foreground: "hsl(var(--secondary-foreground))",
+              },
+              destructive: {
+                DEFAULT: "hsl(var(--destructive))",
+                foreground: "hsl(var(--destructive-foreground))",
+              },
+              muted: {
+                DEFAULT: "hsl(var(--muted))",
+                foreground: "hsl(var(--muted-foreground))",
+              },
+              accent: {
+                DEFAULT: "hsl(var(--accent))",
+                foreground: "hsl(var(--accent-foreground))",
+              },
+              popover: {
+                DEFAULT: "hsl(var(--popover))",
+                foreground: "hsl(var(--popover-foreground))",
+              },
+              card: {
+                DEFAULT: "hsl(var(--card))",
+                foreground: "hsl(var(--card-foreground))",
+              }
+            },
+            borderRadius: {
+              lg: "var(--radius)",
+              md: "calc(var(--radius) - 2px)",
+              sm: "calc(var(--radius) - 4px)",
+            }
+          }
+        },
+      };
+    </script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+  </head>
+  <body class="bg-slate-50 text-foreground antialiased min-h-screen flex flex-col selection:bg-primary/20 pb-16 md:pb-0">
+    
+    <!-- Modern Header / Navigation -->
+    <header class="sticky top-0 z-50 w-full border-b border-border/40 bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60 text-sm md:text-base">
+        <div class="container flex h-14 md:h-16 items-center justify-between px-4 md:px-8 max-w-6xl mx-auto">
+            <a href="/" class="flex items-center gap-2 font-semibold text-lg tracking-tight hover:opacity-80 transition-opacity" id="logo-link">
+                <i data-lucide="cloud" class="w-6 h-6 text-primary"></i>
+                <span class="font-bold tracking-tight">DRAKORLENS</span>
+            </a>
+            
+            <nav class="hidden md:flex gap-6 font-medium text-muted-foreground text-sm">
+                <a href="/" class="hover:text-foreground transition-colors uppercase tracking-wider">Home</a>
+                <a href="/?genre=drama" class="hover:text-foreground transition-colors uppercase tracking-wider">Drama</a>
+                <a href="/?genre=movie" class="hover:text-foreground transition-colors uppercase tracking-wider">Movie</a>
+                <!-- Statics -->
+                <a href="/about-us" class="hover:text-foreground transition-colors uppercase tracking-wider" onclick="routeTo(event, '/about-us')">About</a>
+                <a href="/contact" class="hover:text-foreground transition-colors uppercase tracking-wider" onclick="routeTo(event, '/contact')">Contact</a>
+            </nav>
+
+            <div class="flex items-center gap-2">
+                <form id="search-form" class="hidden sm:flex relative items-center">
+                    <input
+                        type="text"
+                        id="search-input"
+                        placeholder="Search drama..."
+                        class="w-32 md:w-48 lg:w-64 h-9 rounded-full border border-input bg-transparent px-4 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    />
+                    <button type="submit" class="absolute right-3 text-muted-foreground hover:text-foreground">
+                        <i data-lucide="search" class="w-4 h-4"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 container max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-8 md:py-12">
+      <div class="grid gap-6 lg:gap-8 md:grid-cols-[1fr_280px] lg:grid-cols-[1fr_320px] items-start">
+        
+        <!-- Dynamic Content (List OR Detail) -->
+        <section id="main-content" class="min-h-[60vh] bg-background border rounded-2xl shadow-sm p-5 sm:p-6 lg:p-8 relative overflow-hidden transition-all duration-300">
+            <!-- Automatically filled by app.js. NO PRELOADERS. -->
+        </section>
+
+        <!-- Sidebar -->
+        <aside id="sidebar" class="space-y-6 lg:space-y-8 sticky top-24 hidden md:block">
+          
+          <!-- Latest Sidebar -->
+          <div class="rounded-2xl border bg-card text-card-foreground shadow-sm overflow-hidden">
+            <div class="p-4 lg:p-5 border-b bg-slate-50/80 backdrop-blur">
+              <h3 class="font-semibold flex items-center gap-2 text-[15px]">
+                <i data-lucide="clock" class="w-4 h-4 text-primary"></i> Last Updated
+              </h3>
+            </div>
+            <div class="p-4 lg:p-5" id="sidebar-latest">
+              <!-- Loaded dynamically -->
+            </div>
+          </div>
+
+          <!-- Popular Widget -->
+          <div class="rounded-2xl border bg-card text-card-foreground shadow-sm overflow-hidden">
+            <div class="p-4 lg:p-5 border-b bg-slate-50/80 backdrop-blur">
+              <h3 class="font-semibold flex items-center gap-2 text-[15px]">
+                <i data-lucide="trending-up" class="w-4 h-4 text-primary"></i> Popular
+              </h3>
+            </div>
+            <div class="p-4 lg:p-5 grid grid-cols-2 gap-3" id="sidebar-popular">
+              <!-- Loaded dynamically -->
+            </div>
+          </div>
+
+        </aside>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t bg-background py-8 mt-auto">
+        <div class="container px-4 flex flex-col items-center justify-center gap-4 text-center max-w-6xl mx-auto">
+            <div class="flex items-center gap-2 font-bold text-slate-800 text-lg">
+                <i data-lucide="cloud" class="w-6 h-6 text-primary"></i>
+                <span class="tracking-tight">DRAKORLENS</span>
+            </div>
+            
+            <div class="flex flex-wrap justify-center gap-4 text-xs md:text-sm text-muted-foreground font-medium">
+                <a href="/about-us" class="hover:text-primary transition" onclick="routeTo(event, '/about-us')">About Us</a>
+                <a href="/privacy-policy" class="hover:text-primary transition" onclick="routeTo(event, '/privacy-policy')">Privacy</a>
+                <a href="/disclaimer" class="hover:text-primary transition" onclick="routeTo(event, '/disclaimer')">Disclaimer</a>
+                <a href="/contact" class="hover:text-primary transition" onclick="routeTo(event, '/contact')">Contact</a>
+            </div>
+
+            <p class="text-xs md:text-sm text-muted-foreground mt-2">
+                Copyright <span id="year"></span> - Visitor Count <span id="visitor-count" class="font-bold text-primary ml-1"><i data-lucide="loader-2" class="w-3 h-3 inline animate-spin"></i></span>
+            </p>
+        </div>
+    <!-- Mobile Bottom Nav -->
+    <nav class="md:hidden fixed bottom-0 left-0 w-full bg-background/95 backdrop-blur-md border-t border-border/40 z-[100] flex items-center justify-around h-16 text-[10px] font-medium text-muted-foreground shadow-[0_-4px_10px_rgba(0,0,0,0.05)]">
+        <a href="/" class="flex flex-col items-center gap-1 hover:text-primary transition-colors">
+            <i data-lucide="home" class="w-5 h-5"></i>
+            <span>Home</span>
+        </a>
+        <a href="/?genre=drama" class="flex flex-col items-center gap-1 hover:text-primary transition-colors">
+            <i data-lucide="tv" class="w-5 h-5"></i>
+            <span>Drama</span>
+        </a>
+        <a href="/?genre=movie" class="flex flex-col items-center gap-1 hover:text-primary transition-colors">
+            <i data-lucide="film" class="w-5 h-5"></i>
+            <span>Movie</span>
+        </a>
+        <a href="/about-us" class="flex flex-col items-center gap-1 hover:text-primary transition-colors" onclick="routeTo(event, '/about-us')">
+            <i data-lucide="info" class="w-5 h-5"></i>
+            <span>About</span>
+        </a>
+    </nav>
+
+    <!-- Runtime config must load before the app -->
+    <script src="/config.js?v=1"></script>
+    <script src="/app.js?v=23"></script>
+  </body>
+</html>
