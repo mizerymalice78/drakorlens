@@ -10,9 +10,12 @@ const PROXY_BASE = `${WORKER_URL}/api/proxy?url=`;
 const CACHE_TTL = 1000 * 60 * 10;
 const SIDEBAR_CACHE_KEY = 'drakorlens:sidebar:v1';
 const DOWNLOAD_AD_TRIGGER_KEY = 'aff_triggered';
+const ADS_CONFIG_CACHE_KEY = 'aff_config_cache_20260325-visit-tracking-1';
+const ADS_STATS_URL = 'https://ads-stats-worker.derazelmiku.workers.dev';
 let sidebarRendered = false;
 const ITEMS_PER_PAGE = 10;
 let currentPage = window.location.hash ? parseInt(window.location.hash.split('=')[1]) || 1 : 1;
+let adsConfigPromise = null;
 
 function loadAdsLoader() {
     if (!ADS_LOADER_URL) return;
@@ -75,6 +78,151 @@ function writeCache(key, data) {
     }
 }
 
+function readPersistedAdsConfig() {
+    try {
+        const raw = localStorage.getItem(ADS_CONFIG_CACHE_KEY);
+        if (!raw) return null;
+
+        const parsed = JSON.parse(raw);
+        return parsed && parsed.data ? parsed.data : null;
+    } catch (error) {
+        return null;
+    }
+}
+
+function persistAdsConfig(data) {
+    try {
+        localStorage.setItem(ADS_CONFIG_CACHE_KEY, JSON.stringify({
+            fetchedAt: Date.now(),
+            data
+        }));
+    } catch (error) {
+        // Ignore private mode/storage quota issues.
+    }
+}
+
+async function loadAdsConfig() {
+    const persisted = readPersistedAdsConfig();
+    if (persisted) return persisted;
+
+    if (!adsConfigPromise) {
+        adsConfigPromise = fetch(`${ADS_STATS_URL}/config`, { cache: 'no-store' })
+            .then((response) => {
+                if (!response.ok) throw new Error('Ads config unavailable');
+                return response.json();
+            })
+            .then((data) => {
+                persistAdsConfig(data);
+                return data;
+            })
+            .finally(() => {
+                adsConfigPromise = null;
+            });
+    }
+
+    return adsConfigPromise.catch(() => null);
+}
+
+function primeAdsConfig() {
+    loadAdsConfig().catch(() => null);
+}
+
+function matchesAdTarget(target) {
+    if (!target) return false;
+    const host = (window.location.hostname || '').toLowerCase();
+    const normalizedTarget = String(target).trim().toLowerCase();
+    return host === normalizedTarget || host.endsWith(`.${normalizedTarget}`);
+}
+
+function passesAdSchedule(ad) {
+    const schedule = ad?.schedule || {};
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    if (schedule.start_date && today < new Date(schedule.start_date)) return false;
+    if (schedule.end_date && today > new Date(schedule.end_date)) return false;
+    return true;
+}
+
+function chooseWeightedLink(links) {
+    const validLinks = Array.isArray(links) ? links.filter((item) => item?.url) : [];
+    if (validLinks.length === 0) return '';
+    if (validLinks.length === 1) return validLinks[0].url;
+
+    const totalWeight = validLinks.reduce((sum, item) => sum + (Number(item.weight) || 1), 0);
+    let random = Math.random() * totalWeight;
+
+    for (const item of validLinks) {
+        const weight = Number(item.weight) || 1;
+        if (random < weight) return item.url;
+        random -= weight;
+    }
+
+    return validLinks[0].url;
+}
+
+function selectAffiliateAd(config) {
+    const ads = Array.isArray(config?.ads) ? config.ads : [];
+    const eligibleAds = ads.filter((ad) => {
+        const status = ad?.status || (ad?.active ? 'active' : 'paused');
+        if (status !== 'active') return false;
+
+        const targets = Array.isArray(ad?.target_websites) ? ad.target_websites : [];
+        if (targets.length > 0 && !targets.some(matchesAdTarget)) return false;
+
+        return passesAdSchedule(ad);
+    });
+
+    if (eligibleAds.length === 0) return null;
+
+    const ad = eligibleAds[Math.floor(Math.random() * eligibleAds.length)];
+    const url = chooseWeightedLink(ad.links || (ad.link ? [{ url: ad.link, weight: 100 }] : []));
+    if (!url) return null;
+
+    return { adId: ad.id, url };
+}
+
+function trackAffiliateAdClick(adId) {
+    if (!adId) return;
+
+    const device = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ? 'mobile' : 'desktop';
+    const region = (() => {
+        try {
+            return Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/\//g, '_');
+        } catch (error) {
+            return 'unknown';
+        }
+    })();
+
+    fetch(`${ADS_STATS_URL}/track`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            adId,
+            site: window.location.hostname,
+            device,
+            region
+        }),
+        keepalive: true,
+        mode: 'cors'
+    }).catch(() => null);
+}
+
+function openAffiliateAdIfNeeded() {
+    if (sessionStorage.getItem(DOWNLOAD_AD_TRIGGER_KEY)) return;
+
+    const config = readPersistedAdsConfig();
+    const selection = selectAffiliateAd(config);
+    if (!selection?.url) {
+        primeAdsConfig();
+        return;
+    }
+
+    sessionStorage.setItem(DOWNLOAD_AD_TRIGGER_KEY, 'true');
+    trackAffiliateAdClick(selection.adId);
+    window.open(selection.url, '_blank', 'noopener,noreferrer');
+}
+
 function handleDownloadLinkClick(event) {
     const link = event.target.closest('.dramaday-content a');
     if (!link || !link.href) return;
@@ -84,27 +232,7 @@ function handleDownloadLinkClick(event) {
 
     event.preventDefault();
 
-    const shouldTriggerAd = typeof window.onUserSearchPerformed === 'function' &&
-        !sessionStorage.getItem(DOWNLOAD_AD_TRIGGER_KEY);
-
-    if (shouldTriggerAd) {
-        try {
-            window.onUserSearchPerformed();
-        } catch (error) {
-            console.warn('Ads loader trigger failed:', error);
-        }
-    }
-
-    const wantsNewTab = event.metaKey || event.ctrlKey || event.shiftKey || link.target === '_blank';
-
-    if (wantsNewTab) {
-        const opened = window.open(href, '_blank', 'noopener');
-        if (!opened) {
-            window.location.assign(href);
-        }
-        return;
-    }
-
+    openAffiliateAdIfNeeded();
     window.location.assign(href);
 }
 
@@ -619,6 +747,7 @@ async function initVisitorCounter() {
 
 // Init
 document.addEventListener('DOMContentLoaded', () => {
+    primeAdsConfig();
     handleRoute();
     initVisitorCounter();
 });
